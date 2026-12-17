@@ -26,7 +26,7 @@
  * its own copy of the hardware sniffing to stay out of the main bundle.
  */
 
-import type { BlobCache, CoreEnv, HardwareHints, KVStore } from '@doccloak/core';
+import { modelResponse, type BlobCache, type CoreEnv, type HardwareHints, type KVStore } from '@doccloak/core';
 import { MODEL_CACHE_NAME } from './model-cache.ts';
 import { threadsFromWorkerName } from './ort-threads.ts';
 import {
@@ -176,7 +176,7 @@ export function cacheStorageBlobCache(): BlobCache {
       if (!cache) return false;
       // Large models can exceed per-origin quota; the throw surfaces in core
       // as a best-effort warning, matching the previous behavior.
-      await cache.put(url, new Response(blob));
+      await cache.put(url, modelResponse(blob));
       return true;
     },
     async delete(url: string): Promise<void> {
