@@ -16,7 +16,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@doccloak/core": "0.18.1",
+    "@doccloak/core": "https://codeload.github.com/Emett-ai/DocCloak.Core/tar.gz/b913abac359e64893c5954814da3b66e5d26d6cd",
     "@huggingface/transformers": "4.2.0",
     "@radix-ui/react-checkbox": "1.3.3",
     "@radix-ui/react-popover": "1.1.15",
