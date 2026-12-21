@@ -26,7 +26,7 @@
  * its own copy of the hardware sniffing to stay out of the main bundle.
  */
 
-import type { BlobCache, CoreEnv, HardwareHints, KVStore } from '@doccloak/core';
+import { modelResponse, type BlobCache, type CoreEnv, type HardwareHints, type KVStore } from '@doccloak/core';
 import { MODEL_CACHE_NAME } from './model-cache.ts';
 import { threadsFromWorkerName } from './ort-threads.ts';
 import {
@@ -162,6 +162,16 @@ async function openModelCache(): Promise<Cache | null> {
   }
 }
 
+/**
+ * True when a Cache Storage write failed because the browser could not read
+ * the blob: WebKit rejects with a TypeError, a direct blob read with a
+ * NotReadableError. Checked by name, which holds across realms.
+ */
+function isBlobReadFailure(err: unknown): boolean {
+  const name = (err as { name?: unknown } | null)?.name;
+  return name === 'TypeError' || name === 'NotReadableError';
+}
+
 /** Cache Storage adapter for the core BlobCache contract. */
 export function cacheStorageBlobCache(): BlobCache {
   return {
@@ -176,7 +186,19 @@ export function cacheStorageBlobCache(): BlobCache {
       if (!cache) return false;
       // Large models can exceed per-origin quota; the throw surfaces in core
       // as a best-effort warning, matching the previous behavior.
-      await cache.put(url, new Response(blob));
+      try {
+        await cache.put(url, new Response(blob));
+      } catch (err) {
+        // Safari 27.3 cannot read a blob above 100 MiB in one piece, so this write
+        // fails there with a TypeError ("Blob loading failed"). Only such a read
+        // failure is retried, with core's modelResponse, which reads the blob in
+        // 8 MiB slices. What the storage itself refuses (a full quota, Chrome's
+        // UnknownError in an Incognito window) fails in slices too and is thrown
+        // as before. The whole write stays first: in Chromium the slices cost up
+        // to one model size at the peak.
+        if (!isBlobReadFailure(err)) throw err;
+        await cache.put(url, modelResponse(blob));
+      }
       return true;
     },
     async delete(url: string): Promise<void> {
